@@ -1,14 +1,24 @@
 //! Seals for forensic-rs plans and locked runs (forensic-rs `docs/adr/0007-sealing.md`).
 //!
-//! * [`canonical`]: the canonical JSON form (a strict subset of RFC 8785) that digests and
-//!   signatures are computed over.
-//! * [`digest`]: `sha256:<hex>` helpers.
+//! A **seal** is a DSSE envelope ([`dsse`]) around a [`statement::Statement`]: the digests of a
+//! plan, the lock it was resolved into, and the manifest of the locked run (which holds the
+//! sha256 of every output), plus who proposed the plan. Examiners sign with Ed25519 keys
+//! ([`keys`]); reviewers co-sign. Everything signed or digested is canonical JSON
+//! ([`canonical`]), so any program can recompute it.
+//!
+//! * [`seal::seal`] refuses to sign a run whose chain or outputs do not hold together
+//!   ([`run::check_run`]).
 //!
 //! The crate depends on no forensic parser or format: checking a seal does not need the engine
 //! that produced it.
 
 pub mod canonical;
 pub mod digest;
+pub mod dsse;
 pub mod error;
+pub mod keys;
+pub mod run;
+pub mod seal;
+pub mod statement;
 
 pub use error::{SealError, SealResult};

@@ -17,3 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already canonical (duplicate member names never are).
 - `digest`: `sha256:<hex>` of bytes, readers and files, streamed; hex helpers.
 - `SealError` / `SealResult`.
+- `keys`: Ed25519 examiner keys. `ExaminerKey::generate` (OS randomness), `write_files`
+  (`<stem>.key` hex seed with mode 0600, created new; `<stem>.pub` hex), `read`; `PublicKey`
+  with `key_id()` = `sha256:<hex>` of the key and strict verification. A key's `Debug` shows
+  only its id.
+- `dsse`: DSSE v1 envelopes: the PAE (matching the specification's vector), `sign`,
+  `add_signature` (co-signing; signatures stay sorted by key id), `check_signatures` against
+  trusted keys (valid / invalid / unknown key), canonical JSON output. The same payload and
+  keys give the same envelope bytes.
+- `statement`: the seal statement (`seal_version`, plan, lock and manifest digests, engine,
+  proposer `human` or `ai` with the model and the prompt's sha256, optional `after` to chain
+  seals). Its payload must be canonical JSON; unknown fields are refused. It carries no time.
+- `run`: minimal views of a lock and a run manifest, and `check_run`: the digest chain (plan
+  file → lock → manifest, reproducible, locked) and the outputs (every file listed, hashed and
+  present, nothing extra).
+- `seal::seal` signs a run only when `check_run` passes; `seal::cosign` adds a reviewer's
+  signature only to a seal of exactly these files.
