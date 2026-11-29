@@ -7,7 +7,9 @@
 //! ([`canonical`]), so any program can recompute it.
 //!
 //! * [`seal::seal`] refuses to sign a run whose chain or outputs do not hold together
-//!   ([`run::check_run`]).
+//!   ([`run::check_run`]); [`seal::cosign`] adds a reviewer's signature.
+//! * [`verify::verify`] checks a seal, its signatures, its digest chain and every output, and
+//!   reports each check by name.
 //!
 //! The crate depends on no forensic parser or format: checking a seal does not need the engine
 //! that produced it.
@@ -20,5 +22,6 @@ pub mod keys;
 pub mod run;
 pub mod seal;
 pub mod statement;
+pub mod verify;
 
 pub use error::{SealError, SealResult};

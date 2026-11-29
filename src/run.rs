@@ -77,7 +77,9 @@ pub struct Check {
 }
 
 impl Check {
-    pub(crate) fn new(name: &'static str, problems: Vec<String>, fine: impl Into<String>) -> Self {
+    /// A passed check with `fine` as its detail when `problems` is empty, else a failed one
+    /// listing the first problems.
+    pub fn new(name: &'static str, problems: Vec<String>, fine: impl Into<String>) -> Self {
         if problems.is_empty() {
             return Check {
                 name,

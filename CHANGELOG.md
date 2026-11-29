@@ -33,3 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   present, nothing extra).
 - `seal::seal` signs a run only when `check_run` passes; `seal::cosign` adds a reviewer's
   signature only to a seal of exactly these files.
+- `verify::verify`: checks a seal with no AI, network or engine, and reports each check by name:
+  `envelope` (a DSSE seal with a canonical statement), `signatures` (every signature by a
+  trusted key verifies, and at least one does; others are reported as not trusted here),
+  `digests` (the plan, lock and manifest files are the sealed ones, and so is the engine),
+  `chain` and `outputs` (`run::check_run`). `Report::push` lets the engine add its re-run
+  check. `run::Check::new` is public for that.
