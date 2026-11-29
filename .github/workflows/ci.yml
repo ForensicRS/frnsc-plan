@@ -1,0 +1,55 @@
+# Based on ForensicRS/forensic-rs .github/workflows/rust.yml.
+# Lint pinned to 1.97 (rust-toolchain.toml); MSRV 1.85 (rust-version in Cargo.toml).
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo test --workspace --verbose
+
+  # Pinned so a new stable release can't fail the build with lints it just added.
+  # Raise it deliberately and fix what the new version finds.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@1.97
+      with:
+        components: clippy, rustfmt
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo fmt --check
+    - run: cargo clippy --workspace --all-targets -- -D warnings
+    - run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+    - run: cargo test --workspace --all-targets --no-default-features
+    - run: cargo doc --workspace --no-deps
+      env:
+        RUSTDOCFLAGS: -D warnings
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: EmbarkStudios/cargo-deny-action@v2
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@1.85
+    - run: cargo check --workspace --lib

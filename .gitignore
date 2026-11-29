@@ -1,0 +1,13 @@
+/target
+**/*.rs.bk
+.env
+CLAUDE.local.md
+# Never commit binaries, samples or evidence:
+*.exe
+*.dll
+*.sys
+*.scr
+*.pdb
+*.dmp
+*.raw
+*.vmem

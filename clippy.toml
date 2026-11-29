@@ -1,0 +1,11 @@
+# Determinism (forensic-rs ADR-0005, ADR-0007): the same plan, lock, run and key must give a
+# byte-identical seal. Iteration order and host time must never reach a statement or envelope.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "nondeterministic iteration order; use BTreeMap" },
+    { path = "std::collections::HashSet", reason = "nondeterministic iteration order; use BTreeSet" },
+    { path = "std::time::SystemTime", reason = "a seal carries no host time; timestamping is a separate, deferred step" },
+    { path = "std::time::Instant", reason = "host time must not reach a seal" },
+]
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
