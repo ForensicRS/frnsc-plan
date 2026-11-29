@@ -44,6 +44,9 @@ pub struct ManifestView {
     pub plan: Option<String>,
     #[serde(default)]
     pub lock: Option<String>,
+    /// sha256 of the approval the run was gated on (`crate::approval`), if any.
+    #[serde(default)]
+    pub approval: Option<String>,
     /// Every output file, relative to the run directory with `/` separators, and its
     /// `sha256:<hex>`.
     pub outputs: BTreeMap<String, String>,
@@ -66,6 +69,8 @@ pub struct RunDigests {
     pub lock: String,
     pub manifest: String,
     pub engine: Engine,
+    /// The approval the manifest names, if the run was gated on one.
+    pub approval: Option<String>,
 }
 
 /// One named check and what it found.
@@ -115,6 +120,7 @@ pub fn check_run(files: &RunFiles<'_>) -> SealResult<(RunDigests, Vec<Check>)> {
         lock: sha256(files.lock),
         manifest: sha256(&manifest_bytes),
         engine: lock.engine.clone(),
+        approval: manifest.approval.clone(),
     };
 
     let mut chain = Vec::new();

@@ -6,11 +6,15 @@
 //! 2. `signatures`: every signature by a trusted key verifies, and at least one does;
 //! 3. `digests`: the plan, lock and manifest files are the ones the statement names;
 //! 4. `chain`: the plan, lock and manifest agree with each other ([`crate::run::check_run`]);
-//! 5. `outputs`: every output file is the one the manifest names, and nothing else is there.
+//! 5. `outputs`: every output file is the one the manifest names, and nothing else is there;
+//! 6. `approval`, when the run names one or the caller gives one: the run was gated on an
+//!    approval a trusted key signed, for the sealed plan, lock, engine and proposer
+//!    ([`crate::approval::check_for_seal`]).
 //!
 //! Re-running the lock over the evidence and comparing manifests is the engine's job (it
 //! needs the parsers); a caller adds that check to the report with [`Report::push`].
 
+use crate::approval::check_for_seal;
 use crate::dsse::{Envelope, SignatureStatus};
 use crate::keys::PublicKey;
 use crate::run::{Check, RunFiles, check_run};
@@ -36,9 +40,15 @@ impl Report {
     }
 }
 
-/// Verifies `seal` (the envelope file's bytes) against a run's files and the `trusted` keys.
-/// Never fails as a function: every problem is a failed check in the report.
-pub fn verify(seal: &[u8], files: &RunFiles<'_>, trusted: &[PublicKey]) -> Report {
+/// Verifies `seal` (the envelope file's bytes) against a run's files and the `trusted` keys, and
+/// the `approval` file's bytes when the run was gated on one. Never fails as a function: every
+/// problem is a failed check in the report.
+pub fn verify(
+    seal: &[u8],
+    files: &RunFiles<'_>,
+    approval: Option<&[u8]>,
+    trusted: &[PublicKey],
+) -> Report {
     let mut report = Report::default();
 
     let envelope = Envelope::from_json(seal);
@@ -99,8 +109,25 @@ pub fn verify(seal: &[u8], files: &RunFiles<'_>, trusted: &[PublicKey]) -> Repor
             for check in checks {
                 report.push(check);
             }
+            if let Some(check) = check_for_seal(
+                approval,
+                statement.as_ref().ok(),
+                digests.approval.as_deref(),
+                trusted,
+            ) {
+                report.push(check);
+            }
         }
-        Err(e) => report.push(Check::new("digests", vec![e.to_string()], "")),
+        Err(e) => {
+            report.push(Check::new("digests", vec![e.to_string()], ""));
+            if approval.is_some() {
+                report.push(Check::new(
+                    "approval",
+                    vec!["the run's manifest could not be read".into()],
+                    "",
+                ));
+            }
+        }
     }
     report.statement = statement.ok();
     report

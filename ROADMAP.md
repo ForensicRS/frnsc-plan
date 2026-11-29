@@ -1,13 +1,19 @@
 # Roadmap
 
 1. ~~Seals (forensic-rs ADR-0007): canonical JSON, keys, DSSE statement, verify.~~ Done 2026-11-29.
-2. RFC 3161 timestamps on seals (deferred in ADR-0007).
-3. Move the plan/lock model and executor here from frnsc-pipeline `src/plan/` once stable
+2. ~~Approvals of a lock before it runs (ADR-0009).~~ Done 2026-11-29. Deferred: co-signing
+   an approval (two approvers), a trust list for approvers separate from sealers.
+3. RFC 3161 timestamps on seals (deferred in ADR-0007).
+4. Move the plan/lock model and executor here from frnsc-pipeline `src/plan/` once stable
    (ADR-0002), behind traits so the engine stays independent of the parser catalog.
 
 ## Handoff log
 
 <!-- Newest first: date, what was done, what is next. -->
+
+- 2026-11-29: approvals (ADR-0009): `approval::{approve, check_for_lock, check_for_seal}`;
+  `verify` takes the approval; `seal` defaults `after` to the run's approval. frnsc-pipeline
+  wires `plan approve` and `plan run --approval`. Next: MCP forensic mode (in frnsc-pipeline).
 
 - 2026-11-29: created the crate (no remote yet). Seals done: canonical JSON, keys, DSSE, seal,
   cosign, verify; frnsc-pipeline wires `plan keygen | seal | cosign | verify` and the re-run.

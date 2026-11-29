@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 frnsc-plan: seals for forensic-rs plans and locked runs (forensic-rs ADR-0007), and later the
-plan/lock engine itself (ADR-0002).
+plan/lock engine itself (ADR-0002). Approvals of a lock before it runs: ADR-0009.
 
 Shared rules (git, Rust, security, docs, no AI attribution) come from the global
 secsamdev-private context (`~/Workspace/secsamdev-private/CLAUDE.md`). The forensic hub's
@@ -22,8 +22,8 @@ scripts/ci.sh --fast
 cargo test -- name
 ```
 
-frnsc-pipeline uses this crate for `plan keygen | seal | cosign | verify`. It is not on
-crates.io: build frnsc-pipeline with a `[patch.crates-io]` entry pointing here (pass
+frnsc-pipeline uses this crate for `plan keygen | approve | seal | cosign | verify` and the
+`plan run --approval` gate. It is not on crates.io: build frnsc-pipeline with a `[patch.crates-io]` entry pointing here (pass
 `--config <file>` after the cargo subcommand).
 
 ## Rules the code depends on
@@ -49,4 +49,5 @@ crates.io: build frnsc-pipeline with a `[patch.crates-io]` entry pointing here (
 | `src/dsse.rs` | DSSE v1 envelopes: PAE, sign, co-sign, verify |
 | `src/statement.rs` | The seal statement: plan, lock, manifest digests, engine, proposer |
 | `src/run.rs` | Minimal views of a lock and a run manifest, and the run checks |
+| `src/approval.rs` | Approvals of a lock before it runs (ADR-0009): approve, the run gate, the verify check |
 | `src/verify.rs` | `seal` and `verify`: every check, as a report |

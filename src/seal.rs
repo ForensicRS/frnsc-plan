@@ -8,6 +8,9 @@ use crate::statement::{Proposer, SEAL_PAYLOAD_TYPE, SEAL_VERSION, Statement};
 
 /// Seals a locked run: checks its chain and every output first, and refuses to sign a run that
 /// does not hold together, so a tampered or unlocked run is never sealed.
+///
+/// A run gated on an approval is sealed `after` that approval: `after` defaults to it, and any
+/// other `after` is refused.
 pub fn seal(
     files: &RunFiles<'_>,
     proposer: Proposer,
@@ -16,6 +19,15 @@ pub fn seal(
 ) -> SealResult<Envelope> {
     let (digests, checks) = check_run(files)?;
     refuse_failed(&checks)?;
+    let after = match (after, &digests.approval) {
+        (None, approval) => approval.clone(),
+        (Some(after), Some(approval)) if after != *approval => {
+            return Err(SealError::Invalid(format!(
+                "the run was approved by {approval}; it cannot be sealed after {after}"
+            )));
+        }
+        (after, _) => after,
+    };
     let statement = Statement {
         seal_version: SEAL_VERSION,
         plan: digests.plan,

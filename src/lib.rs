@@ -10,10 +10,14 @@
 //!   ([`run::check_run`]); [`seal::cosign`] adds a reviewer's signature.
 //! * [`verify::verify`] checks a seal, its signatures, its digest chain and every output, and
 //!   reports each check by name.
+//! * An **approval** ([`approval`]) is signed over a plan and its lock *before* the run: a
+//!   reviewer approves the exact files the run will read. A gated run's manifest and its seal
+//!   name the approval, and `verify` checks it.
 //!
 //! The crate depends on no forensic parser or format: checking a seal does not need the engine
 //! that produced it.
 
+pub mod approval;
 pub mod canonical;
 pub mod digest;
 pub mod dsse;

@@ -32,7 +32,12 @@ fn an_intact_sealed_run_verifies() {
     let run = Run::new("verify-ok");
     let seal_bytes = sealed(&run, &key);
     let (plan, lock, dir) = run.files();
-    let report = verify(&seal_bytes, &files(&plan, &lock, &dir), &[key.public()]);
+    let report = verify(
+        &seal_bytes,
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
     assert!(report.passed(), "{report:?}");
     let names: Vec<&str> = report.checks.iter().map(|c| c.name).collect();
     assert_eq!(
@@ -51,7 +56,12 @@ fn each_kind_of_tampering_fails_its_own_check() {
     let seal_bytes = sealed(&run, &key);
     let (plan, lock, dir) = run.files();
     std::fs::write(dir.join("00-src").join("timeline.jsonl"), b"{}\n").unwrap();
-    let report = verify(&seal_bytes, &files(&plan, &lock, &dir), &[key.public()]);
+    let report = verify(
+        &seal_bytes,
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
     assert_eq!(failed(&report), ["outputs"], "{report:?}");
 
     // The manifest rewritten to match a changed output: the seal no longer names it.
@@ -61,7 +71,12 @@ fn each_kind_of_tampering_fails_its_own_check() {
         &frnsc_plan::digest::sha256(b"{}\n"),
     );
     std::fs::write(dir.join("manifest.json"), rewritten).unwrap();
-    let report = verify(&seal_bytes, &files(&plan, &lock, &dir), &[key.public()]);
+    let report = verify(
+        &seal_bytes,
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
     assert_eq!(failed(&report), ["digests"], "{report:?}");
 
     // A different lock file.
@@ -69,7 +84,12 @@ fn each_kind_of_tampering_fails_its_own_check() {
     let seal_bytes = sealed(&run, &key);
     let (plan, mut lock, dir) = run.files();
     lock.extend_from_slice(b" ");
-    let report = verify(&seal_bytes, &files(&plan, &lock, &dir), &[key.public()]);
+    let report = verify(
+        &seal_bytes,
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
     assert_eq!(failed(&report), ["digests", "chain"], "{report:?}");
 
     // The statement edited inside the envelope.
@@ -86,6 +106,7 @@ fn each_kind_of_tampering_fails_its_own_check() {
     let report = verify(
         &envelope.to_json().unwrap(),
         &files(&plan, &lock, &dir),
+        None,
         &[key.public()],
     );
     assert!(failed(&report).contains(&"envelope"), "{report:?}");
@@ -108,6 +129,7 @@ fn trust_decides_which_signatures_count() {
     let only_reviewer = verify(
         &seal_bytes,
         &files(&plan, &lock, &dir),
+        None,
         &[reviewer.public()],
     );
     assert!(only_reviewer.passed(), "{only_reviewer:?}");
@@ -120,9 +142,10 @@ fn trust_decides_which_signatures_count() {
     let nobody = verify(
         &seal_bytes,
         &files(&plan, &lock, &dir),
+        None,
         &[stranger.public()],
     );
     assert_eq!(failed(&nobody), ["signatures"]);
-    let none = verify(&seal_bytes, &files(&plan, &lock, &dir), &[]);
+    let none = verify(&seal_bytes, &files(&plan, &lock, &dir), None, &[]);
     assert_eq!(failed(&none), ["signatures"]);
 }

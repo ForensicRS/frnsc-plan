@@ -39,3 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `digests` (the plan, lock and manifest files are the sealed ones, and so is the engine),
   `chain` and `outputs` (`run::check_run`). `Report::push` lets the engine add its re-run
   check. `run::Check::new` is public for that.
+- `approval`: approving a lock before it runs (forensic-rs ADR-0009). An `Approval`
+  (`approval_version`, plan and lock digests, engine, proposer, optional `after`; no manifest,
+  no time) in a DSSE envelope of its own payload type,
+  `application/vnd.forensic-rs.approval+json`. `approve` refuses a lock that was not resolved
+  from the plan. `check_for_lock` is the gate a locked run applies: a trusted signature, and an
+  approval of exactly this lock, of its plan and engine. `check_for_seal` is the `approval`
+  check of `verify`. A seal never passes as an approval, nor an approval as a seal.
+
+### Changed
+
+- `verify::verify` takes the approval file's bytes (`Option<&[u8]>`). It adds an `approval`
+  check when the run's manifest names an approval or one is given. It fails when the manifest
+  names an approval that was not given, or when the approval is not trusted, is not the one
+  the manifest and the seal's `after` name, or approves another plan, lock, engine or proposer.
+- `seal::seal` seals a run gated on an approval `after` that approval: `after` defaults to it,
+  and any other `after` is refused.
+- `run::ManifestView` and `run::RunDigests` carry the manifest's optional `approval`.

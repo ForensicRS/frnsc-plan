@@ -75,6 +75,20 @@ impl Run {
         self.dir.path().join("run")
     }
 
+    /// Records in the manifest that the run was gated on the approval with this digest, as
+    /// frnsc-pipeline does for `plan run --approval`.
+    pub fn set_approval(&self, digest: &str) {
+        let path = self.run_dir().join("manifest.json");
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        manifest["approval"] = serde_json::Value::String(digest.to_string());
+        std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&manifest).unwrap() + "\n",
+        )
+        .unwrap();
+    }
+
     pub fn files(&self) -> (Vec<u8>, Vec<u8>, PathBuf) {
         (self.plan.clone(), self.lock.clone(), self.run_dir())
     }
