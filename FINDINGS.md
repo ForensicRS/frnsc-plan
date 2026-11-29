@@ -7,7 +7,7 @@ Committed: no secrets, no personal or client data, no third-party file contents.
 
 | Area | State | Notes |
 |---|---|---|
-| Canonical JSON | not started | JCS subset (ADR-0007) |
+| Canonical JSON | done | JCS subset (ADR-0007); RFC 8785 sort vector passes |
 | Keys | not started | Ed25519, own key files |
 | DSSE seals | not started | |
 | Verify | not started | re-run check lives in frnsc-pipeline |
