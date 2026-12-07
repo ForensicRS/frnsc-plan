@@ -13,7 +13,14 @@ all-features = true
 version = 2
 # Vulnerable, unmaintained and yanked crates are errors.
 # Ignore one only with an id and a reason: { id = "RUSTSEC-YYYY-NNNN", reason = "..." }
-ignore = []
+ignore = [
+  # curve25519-dalek AVX-512 backend: every release 1.1.0-5.0.0 is affected, so there is no
+  # version to move to (ed25519-dalek 2 needs ^4). On 4.x that backend is only compiled on
+  # nightly; this crate builds on the pinned stable toolchain (rust-toolchain.toml), so the
+  # serial/AVX2 backends are used. Revisit if the toolchain moves to nightly or dalek 4.x ships
+  # a fix.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend is nightly-only on curve25519-dalek 4.x; we build on pinned stable" },
+]
 
 [licenses]
 version = 2

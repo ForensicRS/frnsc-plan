@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- serde_json 1.0.157 in `Cargo.lock` (RUSTSEC-2026-0649, RUSTSEC-2026-0650): seals, statements
+  and locks read by `verify` come from other people. RUSTSEC-2026-0620 (curve25519-dalek AVX-512)
+  is ignored in `deny.toml` with its reason: that backend is nightly-only on 4.x, and the
+  toolchain is pinned stable.
+
 ### Added
 
 - Initial project skeleton: crate manifest, pinned toolchain, gate (`scripts/ci.sh`), CI, `cargo deny`, determinism lints.
