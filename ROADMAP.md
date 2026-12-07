@@ -11,6 +11,10 @@
 
 <!-- Newest first: date, what was done, what is next. -->
 
+- 2026-12-07: `cargo deny` green again: serde_json 1.0.157, dalek advisory ignored with its
+  reason (FINDINGS). frnsc-pipeline took the same bump; with forensic-rs's ADR-0005 amendment, a
+  seal now re-runs on another host's filesystem. Next: live run 1 (frnsc-pipeline MCP mode).
+
 - 2026-12-07: remote `ForensicRS/frnsc-plan` created and pushed; work continues on archolos.
 
 - 2026-11-29: approvals (ADR-0009): `approval::{approve, check_for_lock, check_for_seal}`;

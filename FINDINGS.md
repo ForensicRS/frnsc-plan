@@ -23,6 +23,12 @@ Committed: no secrets, no personal or client data, no third-party file contents.
 
 <!-- One entry per non-obvious fact, dead end or decision: date, what, evidence (file:line, command). -->
 
+- 2026-12-07: RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend) has no fixed release: every
+  version 1.1.0-5.0.0 is affected, and ed25519-dalek 2 needs `^4`. On 4.x the backend is only
+  compiled on nightly; this crate and frnsc-pipeline build on stable (1.97), and archolos's CPU
+  has no AVX-512 anyway. Ignored in `deny.toml` with that reason. Revisit if the toolchain goes
+  nightly or dalek 4.x ships a fix. serde_json moved to 1.0.157 (RUSTSEC-2026-0649, -0650).
+
 - 2026-11-29: approvals (ADR-0009) on the Unizar W10-PC5 triage: approve < 0.01 s; the gated
   run's outputs equal the ungated run's, its manifest differs only by `approval`; verify with
   the approval 2.5 s / 7 MB, with the re-run 17.8 s / 25 MB. Untrusted approver, a one-byte lock
