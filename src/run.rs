@@ -166,7 +166,9 @@ fn engine_check(engine: &Engine, allow_dirty: bool) -> Check {
     let uncommitted = engine.uncommitted();
     if uncommitted.is_empty() {
         let fine = if engine.sources.is_empty() {
-            "every crate is pinned by Cargo.lock".to_string()
+            // Either every crate is pinned, or the lock predates `sources`: say only what is
+            // known.
+            "the lock names no local crates".to_string()
         } else {
             format!(
                 "Cargo.lock and {} committed local crate(s)",
