@@ -180,6 +180,7 @@ fn a_gated_run_is_sealed_after_its_approval_and_verifies_with_it() {
             "signatures",
             "digests",
             "chain",
+            "engine",
             "outputs",
             "approval"
         ]
@@ -235,7 +236,12 @@ fn an_approval_of_another_proposer_or_for_an_ungated_run_fails_the_check() {
         &trusted,
     );
     assert_eq!(failed(&report), ["approval"], "{report:?}");
-    let detail = &report.checks[5].detail;
+    let detail = &report
+        .checks
+        .iter()
+        .find(|c| c.name == "approval")
+        .unwrap()
+        .detail;
     assert!(detail.contains("different proposers"), "{detail}");
 
     // An approval handed in for a run that was not gated on it.

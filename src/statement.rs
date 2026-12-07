@@ -42,6 +42,56 @@ pub struct Engine {
     pub version: String,
     /// sha256 of the engine's `Cargo.lock`.
     pub cargo_lock: String,
+    /// The crates built from a local checkout instead of a pinned registry or git source,
+    /// the engine's own crate included. `Cargo.lock` pins every other crate; it names these
+    /// only by version, so a change to their code would not change `cargo_lock`. Empty (and
+    /// absent from the JSON) when every crate is pinned.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<EngineSource>,
+}
+
+/// A crate the engine was built from a local checkout of.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EngineSource {
+    /// The crate's package name.
+    pub name: String,
+    /// The checkout's git commit (40 hex digits), or [`UNKNOWN_COMMIT`] when it could not be
+    /// read.
+    pub commit: String,
+    /// The checkout had changes git does not have committed (edits or untracked files).
+    pub dirty: bool,
+}
+
+/// [`EngineSource::commit`] when the build could not tell which commit a crate came from.
+pub const UNKNOWN_COMMIT: &str = "unknown";
+
+impl EngineSource {
+    /// Built from a known, clean commit: the code is exactly what that commit holds.
+    pub fn is_committed(&self) -> bool {
+        !self.dirty && self.commit.len() == 40 && self.commit.bytes().all(|b| b.is_ascii_hexdigit())
+    }
+}
+
+impl Engine {
+    /// Why this engine's code cannot be named exactly: one line per crate built from
+    /// uncommitted or unknown sources. Empty when every crate is pinned or committed.
+    pub fn uncommitted(&self) -> Vec<String> {
+        self.sources
+            .iter()
+            .filter(|s| !s.is_committed())
+            .map(|s| {
+                if s.commit == UNKNOWN_COMMIT || !s.dirty {
+                    format!("{} was built from an unknown commit ({})", s.name, s.commit)
+                } else {
+                    format!(
+                        "{} was built from uncommitted changes on {}",
+                        s.name, s.commit
+                    )
+                }
+            })
+            .collect()
+    }
 }
 
 /// Who proposed the plan.
@@ -93,6 +143,7 @@ mod tests {
                 tool: "frnsc-pipeline".into(),
                 version: "0.14.0".into(),
                 cargo_lock: "sha256:c".into(),
+                sources: Vec::new(),
             },
             proposer,
             after: None,

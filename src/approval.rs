@@ -294,6 +294,7 @@ mod tests {
                 tool: "frnsc-pipeline".into(),
                 version: "0.14.0".into(),
                 cargo_lock: "sha256:c".into(),
+                sources: Vec::new(),
             },
             proposer,
             after: None,

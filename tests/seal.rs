@@ -148,3 +148,77 @@ impl ReplaceFirst for Vec<u8> {
         out
     }
 }
+
+const COMMIT: &str = "0a05cb6e1f6c3b4b7a9d2c1e0f9a8b7c6d5e4f3a";
+
+fn engine_with(dirty: bool, commit: &str) -> String {
+    format!(
+        r#"{{"tool": "frnsc-pipeline", "version": "0.14.0", "cargo_lock": "sha256:00", "sources": [{{"name": "forensic-rs", "commit": "{commit}", "dirty": {dirty}}}]}}"#
+    )
+}
+
+#[test]
+fn an_engine_from_committed_sources_is_sealed_and_named_in_the_statement() {
+    let run = Run::with_engine("seal-engine-clean", &engine_with(false, COMMIT));
+    let (plan, lock, dir) = run.files();
+    let key = ExaminerKey::from_seed([1; 32]);
+    let envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap();
+    let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
+    assert_eq!(statement.engine.sources.len(), 1);
+    assert_eq!(statement.engine.sources[0].commit, COMMIT);
+    let report = frnsc_plan::verify::verify(
+        &envelope.to_json().unwrap(),
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
+    assert!(report.passed(), "{:?}", report.checks);
+}
+
+#[test]
+fn an_engine_from_dirty_or_unknown_sources_is_not_sealed() {
+    let key = ExaminerKey::from_seed([1; 32]);
+    for (name, engine) in [
+        ("seal-engine-dirty", engine_with(true, COMMIT)),
+        ("seal-engine-unknown", engine_with(false, "unknown")),
+    ] {
+        let run = Run::with_engine(name, &engine);
+        let (plan, lock, dir) = run.files();
+        let err = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap_err();
+        assert!(err.to_string().contains("forensic-rs"), "{err}");
+    }
+}
+
+#[test]
+fn a_dirty_engine_is_sealed_only_when_asked_and_still_fails_a_default_verify() {
+    let run = Run::with_engine("seal-engine-allowed", &engine_with(true, COMMIT));
+    let (plan, lock, dir) = run.files();
+    let key = ExaminerKey::from_seed([1; 32]);
+    let mut allowed = files(&plan, &lock, &dir);
+    allowed.allow_dirty_engine = true;
+    let envelope = seal(&allowed, Proposer::Human, None, &key).unwrap();
+    let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
+    assert!(statement.engine.sources[0].dirty, "the seal records it");
+
+    let seal_bytes = envelope.to_json().unwrap();
+    let strict = frnsc_plan::verify::verify(
+        &seal_bytes,
+        &files(&plan, &lock, &dir),
+        None,
+        &[key.public()],
+    );
+    let engine = strict.checks.iter().find(|c| c.name == "engine").unwrap();
+    assert!(!engine.ok && !strict.passed(), "{:?}", strict.checks);
+    let lenient = frnsc_plan::verify::verify(&seal_bytes, &allowed, None, &[key.public()]);
+    assert!(lenient.passed(), "{:?}", lenient.checks);
+}
+
+#[test]
+fn a_statement_without_local_sources_has_no_sources_field() {
+    let run = Run::new("seal-engine-pinned");
+    let (plan, lock, dir) = run.files();
+    let key = ExaminerKey::from_seed([1; 32]);
+    let envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap();
+    let payload = String::from_utf8(envelope.body().unwrap()).unwrap();
+    assert!(!payload.contains("sources"), "{payload}");
+}

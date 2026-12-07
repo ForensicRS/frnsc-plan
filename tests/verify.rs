@@ -42,7 +42,14 @@ fn an_intact_sealed_run_verifies() {
     let names: Vec<&str> = report.checks.iter().map(|c| c.name).collect();
     assert_eq!(
         names,
-        ["envelope", "signatures", "digests", "chain", "outputs"]
+        [
+            "envelope",
+            "signatures",
+            "digests",
+            "chain",
+            "engine",
+            "outputs"
+        ]
     );
     assert!(report.statement.is_some());
 }

@@ -60,6 +60,10 @@ pub struct RunFiles<'a> {
     pub lock: &'a [u8],
     /// The run's output directory (holding `manifest.json`).
     pub run_dir: &'a Path,
+    /// Accept an engine built from uncommitted or unknown sources (the `engine` check then
+    /// passes and says so). For tests and development only: such a seal does not name the code
+    /// that ran, and the statement still records each source as dirty.
+    pub allow_dirty_engine: bool,
 }
 
 /// The digests of a run's files, as a statement names them.
@@ -152,7 +156,36 @@ pub fn check_run(files: &RunFiles<'_>) -> SealResult<(RunDigests, Vec<Check>)> {
     let chain = Check::new("chain", chain, "plan -> lock -> manifest agree");
 
     let outputs = check_outputs(files.run_dir, &manifest.outputs)?;
-    Ok((digests, vec![chain, outputs]))
+    let engine = engine_check(&lock.engine, files.allow_dirty_engine);
+    Ok((digests, vec![chain, engine, outputs]))
+}
+
+/// `engine`: the engine's code is named exactly, by `Cargo.lock` and, for every crate built
+/// from a local checkout, by a clean commit.
+fn engine_check(engine: &Engine, allow_dirty: bool) -> Check {
+    let uncommitted = engine.uncommitted();
+    if uncommitted.is_empty() {
+        let fine = if engine.sources.is_empty() {
+            "every crate is pinned by Cargo.lock".to_string()
+        } else {
+            format!(
+                "Cargo.lock and {} committed local crate(s)",
+                engine.sources.len()
+            )
+        };
+        return Check::new("engine", vec![], fine);
+    }
+    if allow_dirty {
+        return Check::new(
+            "engine",
+            vec![],
+            format!(
+                "accepted as asked, not reproducible: {}",
+                uncommitted.join("; ")
+            ),
+        );
+    }
+    Check::new("engine", uncommitted, "")
 }
 
 /// Every file under `run_dir` except the manifest must be in `expected` with its hash, and

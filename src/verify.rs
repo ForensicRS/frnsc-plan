@@ -6,8 +6,10 @@
 //! 2. `signatures`: every signature by a trusted key verifies, and at least one does;
 //! 3. `digests`: the plan, lock and manifest files are the ones the statement names;
 //! 4. `chain`: the plan, lock and manifest agree with each other ([`crate::run::check_run`]);
-//! 5. `outputs`: every output file is the one the manifest names, and nothing else is there;
-//! 6. `approval`, when the run names one or the caller gives one: the run was gated on an
+//! 5. `engine`: the engine's code is named exactly: every crate built from a local checkout
+//!    came from a clean commit (refused unless [`RunFiles::allow_dirty_engine`]);
+//! 6. `outputs`: every output file is the one the manifest names, and nothing else is there;
+//! 7. `approval`, when the run names one or the caller gives one: the run was gated on an
 //!    approval a trusted key signed, for the sealed plan, lock, engine and proposer
 //!    ([`crate::approval::check_for_seal`]).
 //!

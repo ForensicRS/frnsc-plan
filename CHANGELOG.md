@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `statement::EngineSource` and `Engine::sources`: the crates an engine was built from a local
+  checkout of, each with its git commit and whether the checkout was dirty. `Cargo.lock` names
+  those crates only by version, so this is what names their code. Absent from the JSON when
+  empty, so existing locks and seals read and verify as before.
+- The `engine` check (in `seal`, `cosign` and `verify`): a run whose engine was built from
+  uncommitted or unknown sources is not sealed, and such a seal fails `verify`.
+  `RunFiles::allow_dirty_engine` accepts it, for tests and development; the statement still
+  records each source as dirty.
+
 - Initial project skeleton: crate manifest, pinned toolchain, gate (`scripts/ci.sh`), CI, `cargo deny`, determinism lints.
 - `canonical`: canonical JSON, a strict subset of RFC 8785 (JCS). No whitespace; members
   sorted by UTF-16 code units; JCS string escaping; integers up to 2^53 - 1 only (floats and

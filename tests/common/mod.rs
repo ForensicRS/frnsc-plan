@@ -45,11 +45,19 @@ pub struct Run {
 
 impl Run {
     pub fn new(name: &str) -> Self {
+        Self::with_engine(
+            name,
+            r#"{"tool": "frnsc-pipeline", "version": "0.14.0", "cargo_lock": "sha256:00"}"#,
+        )
+    }
+
+    /// A run whose lock names `engine` (its JSON).
+    pub fn with_engine(name: &str, engine: &str) -> Self {
         let dir = TempDir::new(name);
         let plan = PLAN.as_bytes().to_vec();
         let plan_digest = digest_json(&plan).unwrap();
         let lock = format!(
-            "{{\n  \"lock_version\": 1,\n  \"plan\": \"{plan_digest}\",\n  \"engine\": {{\"tool\": \"frnsc-pipeline\", \"version\": \"0.14.0\", \"cargo_lock\": \"sha256:00\"}},\n  \"sources\": []\n}}\n"
+            "{{\n  \"lock_version\": 1,\n  \"plan\": \"{plan_digest}\",\n  \"engine\": {engine},\n  \"sources\": []\n}}\n"
         )
         .into_bytes();
         let run_dir = dir.path().join("run");
@@ -99,5 +107,6 @@ pub fn files<'a>(plan: &'a [u8], lock: &'a [u8], run_dir: &'a Path) -> RunFiles<
         plan,
         lock,
         run_dir,
+        allow_dirty_engine: false,
     }
 }
