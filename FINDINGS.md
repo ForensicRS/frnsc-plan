@@ -16,8 +16,8 @@ Committed: no secrets, no personal or client data, no third-party file contents.
 
 ## Pending
 
-- No GitHub remote yet (`ForensicRS/frnsc-plan`); create it only when Samuel asks. Then add it
-  to frnsc-pipeline's CI patch list and `ForensicWorkspace/scripts/repos.sh`.
+- None. The remote `ForensicRS/frnsc-plan` exists since 2026-12-07; frnsc-pipeline's CI fetches
+  it.
 
 ## Findings
 

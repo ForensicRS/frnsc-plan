@@ -11,6 +11,8 @@
 
 <!-- Newest first: date, what was done, what is next. -->
 
+- 2026-12-07: remote `ForensicRS/frnsc-plan` created and pushed; work continues on archolos.
+
 - 2026-11-29: approvals (ADR-0009): `approval::{approve, check_for_lock, check_for_seal}`;
   `verify` takes the approval; `seal` defaults `after` to the run's approval. frnsc-pipeline
   wires `plan approve` and `plan run --approval`. Next: MCP forensic mode (in frnsc-pipeline).

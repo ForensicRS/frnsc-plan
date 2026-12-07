@@ -11,7 +11,7 @@ rules are in `../../CLAUDE.md` (ForensicWorkspace). Only project-specific facts 
 
 1. `FINDINGS.md`: status, pending, findings.
 2. `ROADMAP.md`: the next item and the latest handoff entry.
-3. The design: `../design_doc.md` and `../forensic-rs/docs/adr/0006-plan-and-lock.md`,
+3. The design: the hub's `docs/design_doc.md` (`../design_doc.md` is a link to it) and `../forensic-rs/docs/adr/0006-plan-and-lock.md`,
    `0007-sealing.md`.
 
 ## Commands
