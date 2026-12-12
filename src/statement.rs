@@ -57,6 +57,38 @@ pub struct Engine {
     /// absent from the JSON) when every crate is pinned.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<EngineSource>,
+    /// How the engine was compiled. Absent from locks and seals made before 2026-12-12.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<Build>,
+    /// `sha256:<hex>` of the engine's executable, or [`UNKNOWN_BINARY`] when it could not be
+    /// read. It is what catches a difference the sources and `Cargo.lock` cannot show: a patch
+    /// given on the command line, dependencies resolved without `--locked`, an edited registry
+    /// source, an ignored file compiled in (forensic-rs ADR-0006, amended 2026-12-12). Absent
+    /// from locks and seals made before then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binary: Option<String>,
+}
+
+/// [`Engine::binary`] when the engine could not read its own executable.
+pub const UNKNOWN_BINARY: &str = "unknown";
+
+/// How an engine was compiled: the parts of a build that change the code without changing a
+/// source file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Build {
+    /// `rustc -V` of the compiler, e.g. `rustc 1.97.0 (… 2026-…)`.
+    pub rustc: String,
+    /// The target triple.
+    pub target: String,
+    /// Cargo's profile (`release`, `debug`).
+    pub profile: String,
+    pub opt_level: String,
+    pub debug_assertions: bool,
+    /// The engine crate's enabled features, sorted.
+    pub features: Vec<String>,
+    /// `sha256:<hex>` of the extra compiler flags (`RUSTFLAGS`), or empty when there were none.
+    pub rustflags: String,
 }
 
 /// A crate the engine was built from a local checkout of.
@@ -86,6 +118,8 @@ impl Engine {
     /// Why this engine's code cannot be named exactly: one line per crate built from
     /// uncommitted or unknown sources. Empty when every crate is pinned or committed.
     pub fn uncommitted(&self) -> Vec<String> {
+        let binary = (self.binary.as_deref() == Some(UNKNOWN_BINARY))
+            .then(|| "the engine could not hash its own executable".to_string());
         self.sources
             .iter()
             .filter(|s| !s.is_committed())
@@ -99,6 +133,7 @@ impl Engine {
                     )
                 }
             })
+            .chain(binary)
             .collect()
     }
 }
@@ -161,10 +196,37 @@ mod tests {
                 version: "0.14.0".into(),
                 cargo_lock: "sha256:c".into(),
                 sources: Vec::new(),
+                build: None,
+                binary: None,
             },
             proposer,
             after: None,
         }
+    }
+
+    #[test]
+    fn the_build_and_binary_round_trip_and_an_unknown_binary_is_not_sealable() {
+        let mut s = statement(Proposer::Human);
+        s.engine.build = Some(Build {
+            rustc: "rustc 1.97.0 (0123456789 2026-10-01)".into(),
+            target: "x86_64-unknown-linux-gnu".into(),
+            profile: "release".into(),
+            opt_level: "3".into(),
+            debug_assertions: false,
+            features: vec![],
+            rustflags: String::new(),
+        });
+        s.engine.binary = Some("sha256:b".into());
+        assert_eq!(
+            Statement::from_payload(&s.to_payload().unwrap()).unwrap(),
+            s
+        );
+        assert!(s.engine.uncommitted().is_empty());
+        s.engine.binary = Some(UNKNOWN_BINARY.into());
+        assert_eq!(
+            s.engine.uncommitted(),
+            vec!["the engine could not hash its own executable".to_string()]
+        );
     }
 
     #[test]

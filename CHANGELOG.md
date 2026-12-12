@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `statement::Engine::{build, binary}` and `statement::Build`: how the engine was compiled
+  (`rustc -V`, target, profile, opt-level, debug assertions, features, the sha256 of
+  `RUSTFLAGS`) and the sha256 of its executable (forensic-rs ADR-0006, amended 2026-12-12). Both
+  are optional, so locks and seals made before them still parse. An engine whose binary is
+  `unknown` is not sealable (`Engine::uncommitted`). The `engine` check names the build and
+  binary a re-run needs.
 - `seal::Reproduction`: the sha256 of the `manifest.json` a re-run of the lock wrote, handed in by
   the engine. `canonical::parse_strict`.
 - `statement::OLDEST_SEAL_VERSION` and `Statement::reproduced_at_seal`.

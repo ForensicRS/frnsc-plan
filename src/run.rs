@@ -165,7 +165,7 @@ pub fn check_run(files: &RunFiles<'_>) -> SealResult<(RunDigests, Vec<Check>)> {
 fn engine_check(engine: &Engine, allow_dirty: bool) -> Check {
     let uncommitted = engine.uncommitted();
     if uncommitted.is_empty() {
-        let fine = if engine.sources.is_empty() {
+        let mut fine = if engine.sources.is_empty() {
             // Either every crate is pinned, or the lock predates `sources`: say only what is
             // known.
             "the lock names no local crates".to_string()
@@ -175,6 +175,14 @@ fn engine_check(engine: &Engine, allow_dirty: bool) -> Check {
                 engine.sources.len()
             )
         };
+        // What a re-run needs: the same binary (a verifier fetches the release it names).
+        match (&engine.build, &engine.binary) {
+            (Some(build), Some(binary)) => fine.push_str(&format!(
+                "; {} {} {}, binary {binary}",
+                build.rustc, build.target, build.profile
+            )),
+            _ => fine.push_str("; the lock predates build and binary names"),
+        }
         return Check::new("engine", vec![], fine);
     }
     if allow_dirty {

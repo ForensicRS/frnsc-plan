@@ -295,6 +295,8 @@ mod tests {
                 version: "0.14.0".into(),
                 cargo_lock: "sha256:c".into(),
                 sources: Vec::new(),
+                build: None,
+                binary: None,
             },
             proposer,
             after: None,
