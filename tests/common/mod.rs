@@ -110,3 +110,10 @@ pub fn files<'a>(plan: &'a [u8], lock: &'a [u8], run_dir: &'a Path) -> RunFiles<
         allow_dirty_engine: false,
     }
 }
+
+/// What a faithful re-run of the run in `run_dir` gives: its own manifest.
+pub fn reproduced(run_dir: &Path) -> frnsc_plan::seal::Reproduction {
+    frnsc_plan::seal::Reproduction::of_manifest(
+        &std::fs::read(run_dir.join("manifest.json")).unwrap(),
+    )
+}

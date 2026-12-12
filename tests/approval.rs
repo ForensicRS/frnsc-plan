@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{Run, files};
+use common::{Run, files, reproduced};
 use frnsc_plan::approval::{APPROVAL_PAYLOAD_TYPE, Approval, LockFiles, approve, check_for_lock};
 use frnsc_plan::digest::sha256;
 use frnsc_plan::dsse::Envelope;
@@ -119,10 +119,16 @@ fn a_seal_is_never_an_approval_and_an_approval_is_never_a_seal() {
     let key = ExaminerKey::from_seed([4; 32]);
     let (plan, lock, dir) = run.files();
 
-    let seal_bytes = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key)
-        .unwrap()
-        .to_json()
-        .unwrap();
+    let seal_bytes = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap()
+    .to_json()
+    .unwrap();
     let err = check_for_lock(&seal_bytes, &lock, &[key.public()]).unwrap_err();
     assert!(err.to_string().contains("not an approval"), "{err}");
 
@@ -135,7 +141,15 @@ fn a_seal_is_never_an_approval_and_an_approval_is_never_a_seal() {
     );
     assert!(failed(&report).contains(&"envelope"), "{report:?}");
     let mut as_seal = Envelope::from_json(&approval_bytes).unwrap();
-    assert!(cosign(&mut as_seal, &files(&plan, &lock, &dir), &key).is_err());
+    assert!(
+        cosign(
+            &mut as_seal,
+            &files(&plan, &lock, &dir),
+            &reproduced(&dir),
+            &key
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -156,11 +170,19 @@ fn a_gated_run_is_sealed_after_its_approval_and_verifies_with_it() {
         &files(&plan, &lock, &dir),
         ai(),
         Some(sha256(b"another seal")),
+        &reproduced(&dir),
         &examiner,
     )
     .unwrap_err();
     assert!(err.to_string().contains("cannot be sealed after"), "{err}");
-    let envelope = seal(&files(&plan, &lock, &dir), ai(), None, &examiner).unwrap();
+    let envelope = seal(
+        &files(&plan, &lock, &dir),
+        ai(),
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap();
     let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
     assert_eq!(statement.after.as_deref(), Some(digest.as_str()));
     let seal_bytes = envelope.to_json().unwrap();
@@ -225,10 +247,16 @@ fn an_approval_of_another_proposer_or_for_an_ungated_run_fails_the_check() {
     let approval = approved(&run, Proposer::Human, &approver);
     run.set_approval(&sha256(&approval));
     let (plan, lock, dir) = run.files();
-    let seal_bytes = seal(&files(&plan, &lock, &dir), ai(), None, &examiner)
-        .unwrap()
-        .to_json()
-        .unwrap();
+    let seal_bytes = seal(
+        &files(&plan, &lock, &dir),
+        ai(),
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap()
+    .to_json()
+    .unwrap();
     let report = verify(
         &seal_bytes,
         &files(&plan, &lock, &dir),
@@ -248,10 +276,16 @@ fn an_approval_of_another_proposer_or_for_an_ungated_run_fails_the_check() {
     let run = Run::new("approval-ungated");
     let approval = approved(&run, Proposer::Human, &approver);
     let (plan, lock, dir) = run.files();
-    let seal_bytes = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &examiner)
-        .unwrap()
-        .to_json()
-        .unwrap();
+    let seal_bytes = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap()
+    .to_json()
+    .unwrap();
     let report = verify(
         &seal_bytes,
         &files(&plan, &lock, &dir),

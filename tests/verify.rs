@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Run, files};
+use common::{Run, files, reproduced};
 use frnsc_plan::keys::ExaminerKey;
 use frnsc_plan::seal::{cosign, seal};
 use frnsc_plan::statement::Proposer;
@@ -20,10 +20,16 @@ fn failed(report: &Report) -> Vec<&'static str> {
 
 fn sealed(run: &Run, key: &ExaminerKey) -> Vec<u8> {
     let (plan, lock, dir) = run.files();
-    seal(&files(&plan, &lock, &dir), Proposer::Human, None, key)
-        .unwrap()
-        .to_json()
-        .unwrap()
+    seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        key,
+    )
+    .unwrap()
+    .to_json()
+    .unwrap()
 }
 
 #[test]
@@ -129,8 +135,21 @@ fn trust_decides_which_signatures_count() {
     );
     let run = Run::new("verify-trust");
     let (plan, lock, dir) = run.files();
-    let mut envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &examiner).unwrap();
-    cosign(&mut envelope, &files(&plan, &lock, &dir), &reviewer).unwrap();
+    let mut envelope = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap();
+    cosign(
+        &mut envelope,
+        &files(&plan, &lock, &dir),
+        &reproduced(&dir),
+        &reviewer,
+    )
+    .unwrap();
     let seal_bytes = envelope.to_json().unwrap();
 
     let only_reviewer = verify(

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `seal::Reproduction`: the sha256 of the `manifest.json` a re-run of the lock wrote, handed in by
+  the engine. `canonical::parse_strict`.
+- `statement::OLDEST_SEAL_VERSION` and `Statement::reproduced_at_seal`.
+
 - `statement::EngineSource` and `Engine::sources`: the crates an engine was built from a local
   checkout of, each with its git commit and whether the checkout was dirty. `Cargo.lock` names
   those crates only by version, so this is what names their code. Absent from the JSON when
@@ -65,6 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `seal::seal` and `seal::cosign` take a `&Reproduction` and refuse to sign unless
+  it is the run's own manifest (forensic-rs ADR-0007, amended 2026-12-12). `SEAL_VERSION` is 2:
+  every new seal was signed after a re-run. Version 1 seals are still read and verified, and
+  `reproduced_at_seal()` is `false` for them.
 - `canonical::canonicalize` and `digest_json` refuse an object that names a member twice, at any
   depth: a plan with a decoy `tasks` above the real one used to digest to the real plan, so it
   verified against a seal while a reader saw the decoy.

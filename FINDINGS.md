@@ -9,7 +9,7 @@ Committed: no secrets, no personal or client data, no third-party file contents.
 |---|---|---|
 | Canonical JSON | done | JCS subset (ADR-0007); RFC 8785 sort vector passes |
 | Keys | done | Ed25519, own key files, 0600 on Unix |
-| DSSE seals | done | seal + cosign refuse a run that does not hold together |
+| DSSE seals | done | seal + cosign refuse a run that does not hold together, or whose re-run (`Reproduction`) gives another manifest; `seal_version` 2 |
 | Approvals | done | ADR-0009: a DSSE approval of a lock, the run gate, the `approval` verify check |
 | Verify | done | 5 checks here; the `rerun` check lives in frnsc-pipeline (`plan::execute::rerun_check`) |
 | Plan/lock engine | not started | still in frnsc-pipeline `src/plan/` (ADR-0002: moves here once stable) |
@@ -22,6 +22,13 @@ Committed: no secrets, no personal or client data, no third-party file contents.
 ## Findings
 
 <!-- One entry per non-obvious fact, dead end or decision: date, what, evidence (file:line, command). -->
+
+- 2026-12-12: the 0.14 review forged a seal that passed every check: an appended finding, the
+  manifest hash updated, sealed with a new key (`seal` only checked the files on disk, and the
+  engine identity is copied from the lock). Fixed by ADR-0007's amendment: `seal`/`cosign` take a
+  `Reproduction` (the engine's re-run manifest digest) and refuse a mismatch; `seal_version` 2
+  is the claim; v1 seals still verify. Also: `digest_json` kept the last of two members with one
+  name, so a plan with a decoy `tasks` above the real one verified; `parse_strict` refuses it.
 
 - 2026-12-07: RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend) has no fixed release: every
   version 1.1.0-5.0.0 is affected, and ed25519-dalek 2 needs `^4`. On 4.x the backend is only

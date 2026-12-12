@@ -11,6 +11,12 @@
 
 <!-- Newest first: date, what was done, what is next. -->
 
+- 2026-12-12: trust fixes from the 0.14 review: a signature follows a re-run (`Reproduction`,
+  `seal_version` 2, ADR-0007 amended), duplicate JSON members refused. frnsc-pipeline wires
+  `plan seal|cosign --evidence` and the INTEGRITY VERIFIED / REPRODUCED verdicts. Next (review
+  P1): separate approver and sealer trust, approvals that expire, key files behind a passphrase,
+  verifying the `after` chain.
+
 - 2026-12-07: `cargo deny` green again: serde_json 1.0.157, dalek advisory ignored with its
   reason (FINDINGS). frnsc-pipeline took the same bump; with forensic-rs's ADR-0005 amendment, a
   seal now re-runs on another host's filesystem. Next: live run 1 (frnsc-pipeline MCP mode).

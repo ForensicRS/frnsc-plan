@@ -3,10 +3,10 @@
 
 mod common;
 
-use common::{Run, files};
+use common::{Run, files, reproduced};
 use frnsc_plan::dsse::SignatureStatus;
 use frnsc_plan::keys::ExaminerKey;
-use frnsc_plan::seal::{cosign, seal};
+use frnsc_plan::seal::{Reproduction, cosign, seal};
 use frnsc_plan::statement::{Proposer, SEAL_PAYLOAD_TYPE, Statement};
 
 #[test]
@@ -18,7 +18,14 @@ fn a_locked_run_is_sealed_with_its_digests_and_proposer() {
         model: "claude-opus-5-5".into(),
         prompt: frnsc_plan::digest::sha256(b"find the ransomware"),
     };
-    let envelope = seal(&files(&plan, &lock, &dir), proposer.clone(), None, &key).unwrap();
+    let envelope = seal(
+        &files(&plan, &lock, &dir),
+        proposer.clone(),
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap();
     assert_eq!(envelope.payload_type, SEAL_PAYLOAD_TYPE);
     let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
     assert_eq!(
@@ -32,7 +39,14 @@ fn a_locked_run_is_sealed_with_its_digests_and_proposer() {
     assert_eq!(checks[0].status, SignatureStatus::Valid);
 
     // Deterministic: no time, deterministic signatures.
-    let again = seal(&files(&plan, &lock, &dir), proposer, None, &key).unwrap();
+    let again = seal(
+        &files(&plan, &lock, &dir),
+        proposer,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap();
     assert_eq!(envelope.to_json().unwrap(), again.to_json().unwrap());
 }
 
@@ -46,7 +60,14 @@ fn a_changed_output_or_an_extra_file_is_not_sealed() {
         b"{\"record\":{\"x\":1}}\n",
     )
     .unwrap();
-    let err = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap_err();
+    let err = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap_err();
     assert!(
         err.to_string().contains("00-src/timeline.jsonl changed"),
         "{err}"
@@ -55,7 +76,14 @@ fn a_changed_output_or_an_extra_file_is_not_sealed() {
     let run = Run::new("seal-extra");
     let (plan, lock, dir) = run.files();
     std::fs::write(dir.join("planted.txt"), b"x").unwrap();
-    let err = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap_err();
+    let err = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap_err();
     assert!(
         err.to_string()
             .contains("planted.txt is not in the manifest"),
@@ -74,6 +102,7 @@ fn a_run_that_is_not_the_locks_or_not_reproducible_is_not_sealed() {
         &files(&plan, &other_lock, &dir),
         Proposer::Human,
         None,
+        &reproduced(&dir),
         &key,
     )
     .unwrap_err();
@@ -84,6 +113,7 @@ fn a_run_that_is_not_the_locks_or_not_reproducible_is_not_sealed() {
         &files(&other_plan, &lock, &dir),
         Proposer::Human,
         None,
+        &reproduced(&dir),
         &key,
     )
     .unwrap_err();
@@ -95,7 +125,14 @@ fn a_run_that_is_not_the_locks_or_not_reproducible_is_not_sealed() {
         manifest.replace("\"reproducible\": true", "\"reproducible\": false"),
     )
     .unwrap();
-    let err = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap_err();
+    let err = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("not reproducible"), "{err}");
 }
 
@@ -107,8 +144,21 @@ fn a_reviewer_cosigns_only_the_seal_of_these_files() {
     );
     let run = Run::new("seal-cosign");
     let (plan, lock, dir) = run.files();
-    let mut envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &examiner).unwrap();
-    cosign(&mut envelope, &files(&plan, &lock, &dir), &reviewer).unwrap();
+    let mut envelope = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap();
+    cosign(
+        &mut envelope,
+        &files(&plan, &lock, &dir),
+        &reproduced(&dir),
+        &reviewer,
+    )
+    .unwrap();
     let checks = envelope
         .check_signatures(&[examiner.public(), reviewer.public()])
         .unwrap();
@@ -128,7 +178,13 @@ fn a_reviewer_cosigns_only_the_seal_of_these_files() {
         ),
     );
     std::fs::write(dir2.join("manifest.json"), with_extra).unwrap();
-    let err = cosign(&mut envelope, &files(&plan2, &lock2, &dir2), &reviewer).unwrap_err();
+    let err = cosign(
+        &mut envelope,
+        &files(&plan2, &lock2, &dir2),
+        &reproduced(&dir2),
+        &reviewer,
+    )
+    .unwrap_err();
     assert!(err.to_string().contains("the seal names manifest"), "{err}");
 }
 
@@ -162,7 +218,14 @@ fn an_engine_from_committed_sources_is_sealed_and_named_in_the_statement() {
     let run = Run::with_engine("seal-engine-clean", &engine_with(false, COMMIT));
     let (plan, lock, dir) = run.files();
     let key = ExaminerKey::from_seed([1; 32]);
-    let envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap();
+    let envelope = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap();
     let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
     assert_eq!(statement.engine.sources.len(), 1);
     assert_eq!(statement.engine.sources[0].commit, COMMIT);
@@ -184,7 +247,14 @@ fn an_engine_from_dirty_or_unknown_sources_is_not_sealed() {
     ] {
         let run = Run::with_engine(name, &engine);
         let (plan, lock, dir) = run.files();
-        let err = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap_err();
+        let err = seal(
+            &files(&plan, &lock, &dir),
+            Proposer::Human,
+            None,
+            &reproduced(&dir),
+            &key,
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("forensic-rs"), "{err}");
     }
 }
@@ -196,7 +266,7 @@ fn a_dirty_engine_is_sealed_only_when_asked_and_still_fails_a_default_verify() {
     let key = ExaminerKey::from_seed([1; 32]);
     let mut allowed = files(&plan, &lock, &dir);
     allowed.allow_dirty_engine = true;
-    let envelope = seal(&allowed, Proposer::Human, None, &key).unwrap();
+    let envelope = seal(&allowed, Proposer::Human, None, &reproduced(&dir), &key).unwrap();
     let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
     assert!(statement.engine.sources[0].dirty, "the seal records it");
 
@@ -218,7 +288,52 @@ fn a_statement_without_local_sources_has_no_sources_field() {
     let run = Run::new("seal-engine-pinned");
     let (plan, lock, dir) = run.files();
     let key = ExaminerKey::from_seed([1; 32]);
-    let envelope = seal(&files(&plan, &lock, &dir), Proposer::Human, None, &key).unwrap();
+    let envelope = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &key,
+    )
+    .unwrap();
     let payload = String::from_utf8(envelope.body().unwrap()).unwrap();
     assert!(!payload.contains("sources"), "{payload}");
+}
+
+#[test]
+fn a_run_whose_re_run_gives_another_manifest_is_neither_sealed_nor_co_signed() {
+    let run = Run::new("seal-reproduction");
+    let (plan, lock, dir) = run.files();
+    let (examiner, reviewer) = (
+        ExaminerKey::from_seed([1; 32]),
+        ExaminerKey::from_seed([2; 32]),
+    );
+    let other = Reproduction::of_manifest(b"{\"a different\":\"manifest\"}");
+    let err = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &other,
+        &examiner,
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("re-running the lock over the evidence gives"),
+        "{err}"
+    );
+
+    let mut envelope = seal(
+        &files(&plan, &lock, &dir),
+        Proposer::Human,
+        None,
+        &reproduced(&dir),
+        &examiner,
+    )
+    .unwrap();
+    let statement = Statement::from_payload(&envelope.body().unwrap()).unwrap();
+    assert!(statement.reproduced_at_seal());
+    let err = cosign(&mut envelope, &files(&plan, &lock, &dir), &other, &reviewer).unwrap_err();
+    assert!(err.to_string().contains("not signed"), "{err}");
+    assert_eq!(envelope.signatures.len(), 1);
 }

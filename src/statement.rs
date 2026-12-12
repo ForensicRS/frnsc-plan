@@ -6,7 +6,16 @@ use crate::canonical::{is_canonical, to_canonical_of};
 use crate::error::{SealError, SealResult};
 
 /// Bumped whenever a field changes meaning.
-pub const SEAL_VERSION: u32 = 1;
+///
+/// - 2: the statement was signed after re-running the lock over the evidence gave the sealed
+///   manifest byte for byte ([`crate::seal::Reproduction`]; forensic-rs ADR-0007, amended
+///   2026-12-12). Every new seal is version 2.
+/// - 1: signed without that re-run. Still read and verified, and reported as such
+///   ([`Statement::reproduced_at_seal`]).
+pub const SEAL_VERSION: u32 = 2;
+
+/// The oldest `seal_version` this build reads.
+pub const OLDEST_SEAL_VERSION: u32 = 1;
 
 /// The DSSE payload type of a seal.
 pub const SEAL_PAYLOAD_TYPE: &str = "application/vnd.forensic-rs.seal+json";
@@ -119,13 +128,21 @@ impl Statement {
             ));
         }
         let statement: Statement = serde_json::from_slice(payload)?;
-        if statement.seal_version != SEAL_VERSION {
+        if !(OLDEST_SEAL_VERSION..=SEAL_VERSION).contains(&statement.seal_version) {
             return Err(SealError::Invalid(format!(
-                "seal_version {} is not supported (this build reads {SEAL_VERSION})",
+                "seal_version {} is not supported (this build reads {OLDEST_SEAL_VERSION} to \
+                 {SEAL_VERSION})",
                 statement.seal_version
             )));
         }
         Ok(statement)
+    }
+
+    /// Whether the sealer re-ran the lock over the evidence and got the sealed manifest before
+    /// signing (`seal_version` 2 and later). It is the sealer's statement, signed: a verifier
+    /// who does not take their word re-runs the lock too.
+    pub fn reproduced_at_seal(&self) -> bool {
+        self.seal_version >= 2
     }
 }
 
@@ -148,6 +165,18 @@ mod tests {
             proposer,
             after: None,
         }
+    }
+
+    #[test]
+    fn a_version_1_statement_is_read_and_says_it_was_not_reproduced_at_seal() {
+        let mut old = statement(Proposer::Human);
+        old.seal_version = 1;
+        let read = Statement::from_payload(&old.to_payload().unwrap()).unwrap();
+        assert!(!read.reproduced_at_seal());
+        assert!(statement(Proposer::Human).reproduced_at_seal());
+        let mut future = statement(Proposer::Human);
+        future.seal_version = SEAL_VERSION + 1;
+        assert!(Statement::from_payload(&future.to_payload().unwrap()).is_err());
     }
 
     #[test]
