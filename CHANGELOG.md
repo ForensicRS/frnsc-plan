@@ -65,6 +65,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `canonical::canonicalize` and `digest_json` refuse an object that names a member twice, at any
+  depth: a plan with a decoy `tasks` above the real one used to digest to the real plan, so it
+  verified against a seal while a reader saw the decoy.
+
 - `verify::verify` takes the approval file's bytes (`Option<&[u8]>`). It adds an `approval`
   check when the run's manifest names an approval or one is given. It fails when the manifest
   names an approval that was not given, or when the approval is not trusted, is not the one

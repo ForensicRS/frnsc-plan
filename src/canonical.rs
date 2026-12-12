@@ -15,10 +15,12 @@
 //! refusing them keeps a verifier free of floating-point formatting. Within the subset the
 //! output is exactly JCS's.
 //!
-//! Duplicate member names cannot be represented after parsing, so bytes that contain them are
-//! never canonical ([`is_canonical`]).
+//! Bytes that name the same member twice in one object are refused, not resolved: a parser that
+//! keeps the last one would digest a document a reader sees differently (a decoy `tasks` above
+//! the real one), so [`canonicalize`] and [`digest_json`] fail on them, at any depth.
 
-use serde_json::Value;
+use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde_json::{Map, Number, Value};
 
 use crate::digest::sha256;
 use crate::error::{SealError, SealResult};
@@ -34,9 +36,76 @@ pub fn to_canonical(value: &Value) -> SealResult<Vec<u8>> {
     Ok(out)
 }
 
-/// Parses `json` and returns its canonical bytes.
+/// Parses `json` and returns its canonical bytes. A member named twice in one object is an
+/// error.
 pub fn canonicalize(json: &[u8]) -> SealResult<Vec<u8>> {
-    to_canonical(&serde_json::from_slice(json)?)
+    to_canonical(&parse_strict(json)?)
+}
+
+/// Parses `json` like `serde_json`, but refuses an object that names a member twice.
+pub fn parse_strict(json: &[u8]) -> SealResult<Value> {
+    Ok(serde_json::from_slice::<Strict>(json)?.0)
+}
+
+/// A JSON value whose objects never repeat a member name.
+struct Strict(Value);
+
+impl<'de> Deserialize<'de> for Strict {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StrictVisitor).map(Strict)
+    }
+}
+
+struct StrictVisitor;
+
+impl<'de> Visitor<'de> for StrictVisitor {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a JSON value")
+    }
+    fn visit_bool<E>(self, v: bool) -> Result<Value, E> {
+        Ok(Value::Bool(v))
+    }
+    fn visit_i64<E>(self, v: i64) -> Result<Value, E> {
+        Ok(Value::Number(v.into()))
+    }
+    fn visit_u64<E>(self, v: u64) -> Result<Value, E> {
+        Ok(Value::Number(v.into()))
+    }
+    fn visit_f64<E>(self, v: f64) -> Result<Value, E> {
+        // Kept as a float so the canonical writer refuses it with its own message.
+        Ok(Number::from_f64(v).map_or(Value::Null, Value::Number))
+    }
+    fn visit_str<E>(self, v: &str) -> Result<Value, E> {
+        Ok(Value::String(v.to_owned()))
+    }
+    fn visit_string<E>(self, v: String) -> Result<Value, E> {
+        Ok(Value::String(v))
+    }
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let mut items = Vec::new();
+        while let Some(Strict(item)) = seq.next_element()? {
+            items.push(item);
+        }
+        Ok(Value::Array(items))
+    }
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut members = Map::new();
+        while let Some(name) = map.next_key::<String>()? {
+            let Strict(value) = map.next_value()?;
+            if members.contains_key(&name) {
+                return Err(serde::de::Error::custom(format!(
+                    "member \"{name}\" appears twice in one object"
+                )));
+            }
+            members.insert(name, value);
+        }
+        Ok(Value::Object(members))
+    }
 }
 
 /// Whether `json` is already exactly in canonical form.
@@ -148,6 +217,23 @@ mod tests {
 
     fn canon(json: &str) -> String {
         String::from_utf8(canonicalize(json.as_bytes()).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_member_named_twice_is_refused_at_any_depth() {
+        // A decoy `tasks` above the real one: a reader sees the first, a last-wins parser
+        // digests the second.
+        let decoy =
+            br#"{"tasks":[{"parser":"decoy"}],"plan_version":1,"tasks":[{"parser":"real"}]}"#;
+        let error = canonicalize(decoy).unwrap_err().to_string();
+        assert!(error.contains("\"tasks\" appears twice"), "{error}");
+        assert!(digest_json(decoy).is_err());
+        assert!(canonicalize(br#"{"a":[{"b":1,"b":2}]}"#).is_err());
+        // The same name in two different objects is fine.
+        assert_eq!(
+            canon(r#"{"a":{"x":1},"b":{"x":2}}"#),
+            r#"{"a":{"x":1},"b":{"x":2}}"#
+        );
     }
 
     #[test]
