@@ -11,6 +11,9 @@
 
 <!-- Newest first: date, what was done, what is next. -->
 
+- 2026-12-23: **frozen.** Sealing and plan/lock were an experiment; do not pick up the items
+  above, or the P1 follow-ups below, unless the owner reopens it.
+
 - 2026-12-12: trust fixes from the 0.14 review: a signature follows a re-run (`Reproduction`,
   `seal_version` 2, ADR-0007 amended), duplicate JSON members refused. frnsc-pipeline wires
   `plan seal|cosign --evidence` and the INTEGRITY VERIFIED / REPRODUCED verdicts. Next (review
